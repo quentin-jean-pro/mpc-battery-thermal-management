@@ -1,9 +1,0 @@
-{
-  "r0_ref_ohms": 0.022005644074804747,
-  "r1_ohms": 0.014983509600968725,
-  "c1_farads": 1799.999999999532,
-  "r_core_surface_k_w": 1.8499999157009446,
-  "r_surface_coolant_k_w": 2.4000000756872284,
-  "voltage_rmse_volts": 0.0021,
-  "convergence_success": true
-}

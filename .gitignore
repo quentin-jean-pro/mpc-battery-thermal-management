@@ -1,23 +1,23 @@
 __pycache__/
 *.py[cod]
-.ipynb_checkpoints/
 .venv/
-venv/
-.DS_Store
-*.log
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 *.egg-info/
 build/
 dist/
-uv.lock
+.DS_Store
+*.log
 
+# Raw and converted datasets are large and CC BY 4.0 third-party data:
+# they are downloaded/rebuilt locally by scripts/prepare_m50.py, never committed.
+data/raw/
+data/processed/
+*.mat
+*.7z
+*.raw.pkl
 
-# Personal interview docs
-GUIDE_ENTRETIEN_PERSO.md
+# Personal notes
 *ENTRETIEN*
-*perso*
-
-
-REPRISE_EN_MAIN_PROJETS.md
 *REPRISE*
-*reprise*
-

@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install (CPU-only torch)
+        run: uv sync --group dev --python 3.12
+      - name: Lint
+        run: uv run ruff check src tests scripts
+      - name: Tests (no dataset needed)
+        run: uv run pytest -p no:warnings
