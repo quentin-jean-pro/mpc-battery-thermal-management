@@ -1,0 +1,43 @@
+{
+  "inputs_used_by_ekf": [
+    "current",
+    "terminal voltage",
+    "casing temperature"
+  ],
+  "scored_against": "embedded core thermocouple (never fed to the filter)",
+  "held_out_cells": [
+    "VP011",
+    "VP012"
+  ],
+  "hours_evaluated": 49.2,
+  "core_temperature": {
+    "open_loop": {
+      "rmse_c": 0.786,
+      "p95_abs_c": 1.712,
+      "max_abs_c": 4.034
+    },
+    "open_loop_oracle_soc": {
+      "rmse_c": 0.741,
+      "p95_abs_c": 1.562,
+      "max_abs_c": 3.442
+    },
+    "ekf": {
+      "rmse_c": 0.231,
+      "p95_abs_c": 0.575,
+      "max_abs_c": 1.321
+    },
+    "ekf_ambient_bias": {
+      "rmse_c": 0.342,
+      "p95_abs_c": 0.671,
+      "max_abs_c": 1.54
+    },
+    "ekf_soc_init_error": {
+      "rmse_c": 0.231,
+      "p95_abs_c": 0.575,
+      "max_abs_c": 1.321
+    }
+  },
+  "soc_rmse_pct": 1.87,
+  "soc_rmse_pct_with_10pt_init_error_after_1h": 1.64,
+  "runtime_s": 766.2
+}

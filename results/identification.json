@@ -1,0 +1,354 @@
+{
+  "dataset": "Warwick LG M50 core-temperature dataset, doi:10.17632/bf6fksxpp2.2 (CC BY 4.0)",
+  "train_cell": "VP010",
+  "test_cells": [
+    "VP011",
+    "VP012"
+  ],
+  "ocv": {
+    "VP010": {
+      "capacity_ah": 4.782,
+      "c3_charge_discharge_gap_mv_median": 206.515,
+      "measured_soc_range": [
+        0.01,
+        0.99
+      ],
+      "relaxed_points": 15,
+      "relaxed_residual_mv_rms_before": 21.683,
+      "relaxed_residual_mv_rms": 8.653,
+      "relaxed_residual_mv_max": 20.214,
+      "affine_correction_mv": [
+        -5.802203825727155,
+        -26.850570774826522
+      ]
+    },
+    "VP011": {
+      "capacity_ah": 4.767,
+      "c3_charge_discharge_gap_mv_median": 212.284,
+      "measured_soc_range": [
+        0.01,
+        0.99
+      ],
+      "relaxed_points": 15,
+      "relaxed_residual_mv_rms_before": 27.326,
+      "relaxed_residual_mv_rms": 10.778,
+      "relaxed_residual_mv_max": 21.858,
+      "affine_correction_mv": [
+        -14.286485043089602,
+        -21.192686902274158
+      ]
+    },
+    "VP012": {
+      "capacity_ah": 4.792,
+      "c3_charge_discharge_gap_mv_median": 206.873,
+      "measured_soc_range": [
+        0.01,
+        0.99
+      ],
+      "relaxed_points": 16,
+      "relaxed_residual_mv_rms_before": 15.172,
+      "relaxed_residual_mv_rms": 11.712,
+      "relaxed_residual_mv_max": 31.421,
+      "affine_correction_mv": [
+        -4.175154063669667,
+        -12.069901176557025
+      ]
+    }
+  },
+  "ecm_1rc": {
+    "r0_mohm": 32.036,
+    "r_mohm": [
+      17.335
+    ],
+    "tau_s": [
+      58.5
+    ],
+    "train_rmse_mv": 3.8,
+    "n_windows": 12,
+    "test_rmse_mv": {
+      "VP011": 4.42,
+      "VP012": 3.91
+    }
+  },
+  "ecm_2rc": {
+    "r0_mohm": 30.467,
+    "r_mohm": [
+      6.18,
+      15.287
+    ],
+    "tau_s": [
+      14.4,
+      109.8
+    ],
+    "train_rmse_mv": 3.59,
+    "n_windows": 12,
+    "test_rmse_mv": {
+      "VP011": 4.36,
+      "VP012": 3.67
+    }
+  },
+  "ecm_selected": {
+    "n_rc": 1,
+    "held_out_gain_of_2rc_mv": 0.15,
+    "rule": "keep 2RC only if it lowers held-out RMSE by > 0.5 mV"
+  },
+  "thermal_lab_no_entropic": {
+    "params": {
+      "c_core": 61.336,
+      "c_surf": 4.0,
+      "r_cs": 1.39,
+      "r_sa": 4.945
+    },
+    "t_amb_c": 24.41,
+    "dudt_mv_k": [],
+    "train_rmse_surf_c": 0.309,
+    "train_rmse_core_c": 0.375,
+    "fisher_rel_std": {
+      "c_surf": 0.0,
+      "c_core": 0.0002,
+      "r_cs": 0.0005,
+      "r_sa": 0.0001
+    },
+    "corr_free_params": {
+      "order": [
+        "c_core",
+        "r_cs",
+        "r_sa"
+      ],
+      "matrix": [
+        [
+          1.0,
+          -0.09,
+          -0.43
+        ],
+        [
+          -0.09,
+          1.0,
+          -0.35
+        ],
+        [
+          -0.43,
+          -0.35,
+          1.0
+        ]
+      ]
+    },
+    "fisher_condition_number": 20.9,
+    "held_out_open_loop": {
+      "VP011": {
+        "segments": 93,
+        "hours": 287.339,
+        "rmse_core_c": 0.7,
+        "max_abs_core_c": 4.586,
+        "rmse_surf_c": 0.571,
+        "peak_core_err_c_mean": 0.528
+      },
+      "VP012": {
+        "segments": 88,
+        "hours": 260.867,
+        "rmse_core_c": 0.545,
+        "max_abs_core_c": 2.691,
+        "rmse_surf_c": 0.419,
+        "peak_core_err_c_mean": 0.097
+      }
+    }
+  },
+  "thermal_lab": {
+    "params": {
+      "c_core": 81.208,
+      "c_surf": 4.0,
+      "r_cs": 1.4,
+      "r_sa": 4.397
+    },
+    "t_amb_c": 24.65,
+    "dudt_mv_k": [
+      -0.432,
+      -0.166,
+      -0.012,
+      0.033,
+      -0.065,
+      -0.041
+    ],
+    "train_rmse_surf_c": 0.26,
+    "train_rmse_core_c": 0.296,
+    "fisher_rel_std": {
+      "c_surf": 0.0,
+      "c_core": 0.0005,
+      "r_cs": 0.0005,
+      "r_sa": 0.0005
+    },
+    "corr_free_params": {
+      "order": [
+        "c_core",
+        "r_cs",
+        "r_sa"
+      ],
+      "matrix": [
+        [
+          1.0,
+          -0.21,
+          -0.87
+        ],
+        [
+          -0.21,
+          1.0,
+          0.08
+        ],
+        [
+          -0.87,
+          0.08,
+          1.0
+        ]
+      ]
+    },
+    "fisher_condition_number": 15.3,
+    "held_out_open_loop": {
+      "VP011": {
+        "segments": 93,
+        "hours": 287.339,
+        "rmse_core_c": 0.645,
+        "max_abs_core_c": 3.192,
+        "rmse_surf_c": 0.537,
+        "peak_core_err_c_mean": 0.352
+      },
+      "VP012": {
+        "segments": 88,
+        "hours": 260.867,
+        "rmse_core_c": 0.5,
+        "max_abs_core_c": 1.433,
+        "rmse_surf_c": 0.367,
+        "peak_core_err_c_mean": 0.087
+      }
+    }
+  },
+  "thermal_surface_only": {
+    "params": {
+      "c_core": 110.52,
+      "c_surf": 4.0,
+      "r_cs": 0.186,
+      "r_sa": 4.342
+    },
+    "t_amb_c": 24.7,
+    "dudt_mv_k": [
+      -0.442,
+      -0.215,
+      -0.023,
+      0.006,
+      -0.085,
+      -0.171
+    ],
+    "train_rmse_surf_c": 0.232,
+    "train_rmse_core_c": 0.558,
+    "fisher_rel_std": {
+      "c_surf": 0.0,
+      "c_core": 0.0119,
+      "r_cs": 0.3436,
+      "r_sa": 0.0012
+    },
+    "corr_free_params": {
+      "order": [
+        "c_core",
+        "r_cs",
+        "r_sa"
+      ],
+      "matrix": [
+        [
+          1.0,
+          -0.99,
+          0.09
+        ],
+        [
+          -0.99,
+          1.0,
+          -0.21
+        ],
+        [
+          0.09,
+          -0.21,
+          1.0
+        ]
+      ]
+    },
+    "fisher_condition_number": 807000.0,
+    "held_out_open_loop": {
+      "VP011": {
+        "segments": 93,
+        "hours": 287.339,
+        "rmse_core_c": 0.951,
+        "max_abs_core_c": 5.421,
+        "rmse_surf_c": 0.549,
+        "peak_core_err_c_mean": 0.772
+      },
+      "VP012": {
+        "segments": 88,
+        "hours": 260.867,
+        "rmse_core_c": 0.701,
+        "max_abs_core_c": 3.792,
+        "rmse_surf_c": 0.563,
+        "peak_core_err_c_mean": 0.215
+      }
+    }
+  },
+  "thermal_cross_cell_spread": {
+    "c_core": {
+      "values": [
+        81.208,
+        78.578,
+        65.465
+      ],
+      "rel_spread": 0.092
+    },
+    "r_cs": {
+      "values": [
+        1.4,
+        1.81,
+        2.086
+      ],
+      "rel_spread": 0.16
+    },
+    "r_sa": {
+      "values": [
+        4.397,
+        5.119,
+        4.309
+      ],
+      "rel_spread": 0.079
+    }
+  },
+  "assumptions": {
+    "c_surf_prior_j_k": 4.0,
+    "r0_ea_over_r_k": 3000.0,
+    "g_cool_w_k": 0.6,
+    "note": "c_surf: non-identifiable, physical prior. r0_ea and g_cool: not excited by the dataset (25 \u00b0C chamber, no active cooling), literature-range assumptions."
+  },
+  "cell_params": {
+    "capacity_ah": 4.781631230819652,
+    "r0_ref": 0.032035533431897925,
+    "r0_ea_k": 3000.0,
+    "r1": 0.017335497457781086,
+    "tau1": 58.487495471039026,
+    "c_core": 81.2075510081433,
+    "c_surf": 4.0,
+    "r_cs": 1.3998105595879762,
+    "r_sa": 4.396880498163617,
+    "g_cool": 0.6,
+    "t_coolant_c": 25.0,
+    "dudt_knots": [
+      0.0,
+      0.2,
+      0.4,
+      0.6000000000000001,
+      0.8,
+      1.0
+    ],
+    "dudt_mv_k": [
+      -0.4316080390782186,
+      -0.16648573937089517,
+      -0.012171080807394732,
+      0.03264260937432548,
+      -0.06520889696615113,
+      -0.041010242794209055
+    ]
+  },
+  "runtime_s": 226.1
+}

@@ -1,183 +1,232 @@
-# ⚡ EV Battery Pack Fast-Charging MPC & Thermal Management
+<!-- Generated file: edit docs/README.template.md, then run `uv run python scripts/render_readme.py`.
+     Every number below is pulled from results/*.json; CI fails if this file drifts. -->
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Control: MPC](https://img.shields.io/badge/Control-Receding%20Horizon-orange.svg)](https://en.wikipedia.org/wiki/Model_predictive_control)
-[![Physics: Electro-Thermal](https://img.shields.io/badge/Model-2--RC%20Thevenin%20Lumped-blue.svg)](https://en.wikipedia.org/wiki/Lumped-element_model)
-[![Optimization: Multi-Objective](https://img.shields.io/badge/Optimization-Pareto%20Fronts-purple.svg)](https://en.wikipedia.org/wiki/Multi-objective_optimization)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+# Thermally-constrained fast charging: grey-box identification, core-temperature EKF and MPC
 
-> **Production-grade Model Predictive Control (MPC) engine and electro-thermal digital twin** for Electric Vehicle (EV) Lithium-Ion battery pack fast-charging. Features **continuous receding-horizon non-linear optimization**, physics-based equivalent circuit state-space dynamics (2-RC Thevenin lumped model), multi-objective cost balancing (ultra-fast charging time vs. thermal aging and cooling energy), and bio-inspired Pareto front metaheuristics.
+Identify an electro-thermal model of a Li-ion cell **on measured open data**, estimate the
+**core temperature from casing-only sensing**, and use both in a **constrained MPC** that
+charges faster than a rule-based BMS without exceeding the core-temperature limit — all
+validated on cells the model was **not** identified on.
 
----
+> **Provenance.** During my R&D apprenticeship I worked on grey-box thermal modelling,
+> Kalman state estimation and embedded MPC for a confidential application. This repository
+> re-implements those *methods* from scratch on a public dataset and a different system
+> (a 21700 Li-ion cell). It contains no code, data or parameters from that work.
 
-## 📌 Engineering Architecture & Overview
+## Results at a glance
 
-Balancing rapid charging speed (0% to 80% SoC) with battery cycle life requires moving beyond static heuristic charging protocols (such as standard CC-CV) to **predictive multi-physics control**:
-1. **Coupled Electro-Thermal Dynamics:** 2-RC equivalent circuit coupled with core-surface lumped heat conduction ($C_{\text{core}}, C_{\text{surface}}, R_{cs}, R_{sc}$).
-2. **Thermal Boundary Enforcement:** Strict prevention of core temperature exceeding the critical degradation threshold ($T_{\text{core}} < 45.0^\circ\text{C}$) and terminal voltage limits ($V_{\text{term}} \le 4.20\text{ V}$) to prevent lithium plating and thermal runaway.
-3. **Continuous Receding-Horizon MPC Engine:** Anticipates Joule and polarization heat accumulation across a predictive look-ahead horizon ($H_p \approx 3\text{ minutes}$, e.g., $N = 6\text{ steps with } \Delta t = 30\text{s}$) matching cell thermal diffusion time constants, dynamically modulating charging current $I_{\text{charge}}(t)$ and active chiller cooling $P_{\text{cooling}}(t)$.
+| | |
+|---|---|
+| Electrical model (1RC, selected on held-out cells) | 4.42 / 3.91 mV RMS on pulse tests of two unseen cells |
+| Thermal model, free-run over 260.867 h of an unseen cell | core 0.5 °C RMS |
+| Core temperature from casing + V + I only (EKF), 49.2 h on unseen cells | **0.231 °C RMS**, p95 0.575 °C (open-loop model: 0.786 °C) |
+| Heatwave charge 10→80 % (38 °C), controller ≠ plant cell | MPC 28.0 min, rule-based BMS 27.7 min, datasheet CC-CV 57.7 min; core max 42.99 °C (limit 45 °C) |
+| Cooling energy, MPC vs rule-based BMS, same charge time | **0.705 vs 0.922 Wh** at 38 °C, **0.07 vs 0.828 Wh** at 32 °C |
+| MPC solve time (80 decision variables, pure Python, laptop CPU) | p50 / p95 42.0 / 68.6 ms in the hot case |
 
 ```mermaid
-flowchart TD
-    subgraph Disturbances["Exogenous Driving Context"]
-        Ambient["Ambient Weather Telemetry<br>(Ambient Temp T_amb, Grid Pricing)"]
-    end
-
-    subgraph DigitalTwin["Calibrated 2-RC Electro-Thermal Digital Twin"]
-        StateSpace["Non-Linear Differential State-Space ODEs<br>(SoC, Polarization V_rc, Core Temp T_c, Surface Temp T_s)"]
-        Sensors[("Live Sensor Telemetry<br>(Pack Current I, Voltage V, Surface Temps)")]
-    end
-
-    subgraph MPCOptimizer["Receding-Horizon MPC Engine (SLSQP / Warm-Start)"]
-        Cost["Multi-Objective Cost Function:<br>min J = W_soc · (SoC_target - SoC)² + W_thermal · max(0, T_c - 40)² + W_cool · P_cool + W_rate · (ΔI)²"]
-        Solver["Sequential Least Squares Programming (SLSQP)<br>(Optimal Command Vector u* = [I*, P_cool*])"]
-    end
-
-    subgraph Actuators["Hardware Actuation Execution"]
-        Inverter["DC Fast Charger Inverter<br>(Modulated Constant/Pulse Current)"]
-        Chiller["Liquid Coolant Chiller Pump<br>(Active Heat Extraction)"]
-    end
-
-    Ambient --> DigitalTwin
-    Sensors --> DigitalTwin
-    DigitalTwin --> MPCOptimizer
-    MPCOptimizer --> Cost
-    Cost --> Solver
-    Solver --> Actuators
-    Actuators -.->|Closed-Loop Feedback| Sensors
+flowchart LR
+  D[(Warwick LG M50 data<br/>V, I, T_casing, T_core)] --> ID[Identification<br/>OCV, 1RC, 2-node thermal<br/>+ entropic heat]
+  ID --> M[Cell model<br/>exact ZOH, torch]
+  M --> EKF[EKF<br/>SOC, T_core from V, I, T_casing]
+  M --> R[Reduced model<br/>+ adjoint gradient]
+  R --> MPC[MPC<br/>L-BFGS-B, warm start]
+  EKF --> MPC
+  MPC --> SF[Safety filter<br/>deterministic]
+  SF --> P[Plant = another cell's model<br/>+ sensor noise/quantisation]
+  P --> EKF
 ```
 
----
+## 1. Data
 
-## 🔬 Mathematical Formulation
+[Gulsoy et al., *Dataset of internal temperature during lithium-ion battery ageing*](https://doi.org/10.17632/bf6fksxpp2.2)
+(University of Warwick, CC BY 4.0): LG INR21700-M50 cells, three of them with a
+**thermocouple embedded in the core**. Used here: 1C/C/3 cycling (1 Hz) and reference
+performance tests with pulses up to 2C (0.1 mV resolution). `scripts/prepare_m50.py`
+downloads (SHA-256 checked) and converts the MATLAB tables to parquet. Real-world issues it
+handles: cycler clock restarting at every file, a disconnected thermocouple logging
+−3276.8 °C, and a temperature logger on its own clock — re-aligned by FFT cross-correlation of
+I² with dT/dt, and **dropped rather than guessed** when the correlation is weak.
 
-### 1. Multi-Objective Cost Function
-Over a receding prediction horizon discretized in intervals $k = 0, \dots, N-1$ with step size $\Delta t$:
-$$\min_{\mathbf{u}} \quad J(\mathbf{u}) = \sum_{k=0}^{N-1} \Big[ W_{\text{soc}} \cdot \big(SoC_{\text{target}} - SoC(k)\big)^2 + W_{\text{thermal}} \cdot \Phi_{\text{therm}}\big(T_{\text{core}}(k)\big) + W_{\text{cool}} \cdot P_{\text{cooling}}(k) + W_{\text{rate}} \cdot \big(\Delta I_k\big)^2 + W_{\text{volt}} \cdot \Phi_{\text{volt}}\big(V_{\text{term}}(k)\big) \Big]$$
+## 2. Model
 
-Where:
-- $\Phi_{\text{therm}}(T) = \max(0, T - T_{\text{safe}})^2$: Asymmetric quadratic penalty for exceeding soft comfort boundary $T_{\text{safe}} = 40.0^\circ\text{C}$ (with hard cutoff at $45.0^\circ\text{C}$).
-- $\Phi_{\text{volt}}(V) = \max(0, V - V_{\max})^2$: Overpotential penalty enforcing $V_{\text{term}} \le 4.20\text{ V}$ to prevent lithium plating.
-- $\Delta I_k = I_k - I_{k-1}$: Current transition rate penalty preventing physical stress shocks on cell busbars.
+* Electrical: OCV(SOC) + R0(T) + one RC branch. R0 follows Arrhenius in temperature.
+* Thermal: two nodes (core, casing), heat Q = I²R0 + I·V₁ + I·T·dU/dT(SOC) (irreversible +
+  reversible/entropic), casing → ambient and casing → coolant loop.
+* Discretisation is **exact** under zero-order hold (matrix exponential), hence unconditionally
+  stable for any step; the code is torch so the same model is differentiated w.r.t. parameters
+  (identification) and inputs (control).
 
-### 2. State-Space Electro-Thermal Dynamics (2-RC Lumped Network)
-The coupled system equations are integrated using **4th-Order Runge-Kutta (RK4)**:
-$$\begin{cases}
-\dfrac{d SoC}{dt} = \dfrac{\eta \cdot I(t)}{3600 \cdot Q_{\text{nom}}} \\[10pt]
-\dfrac{d V_{RC}}{dt} = -\dfrac{1}{R_1 C_1} V_{RC}(t) + \dfrac{1}{C_1} I(t) \\[10pt]
-C_{\text{core}} \dfrac{d T_{\text{core}}}{dt} = \dot{Q}_{\text{gen}}(t) - \dfrac{T_{\text{core}} - T_{\text{surface}}}{R_{cs}} \\[10pt]
-C_{\text{surface}} \dfrac{d T_{\text{surface}}}{dt} = \dfrac{T_{\text{core}} - T_{\text{surface}}}{R_{cs}} - \dfrac{T_{\text{surface}} - T_{\text{ambient}}}{R_{sc}} - P_{\text{cooling}}(t)
-\end{cases}$$
+## 3. Identification (train: cell VP010, test: VP011, VP012)
 
-### 3. Non-Linear Internal Heat Generation
-$$\dot{Q}_{\text{gen}} = I(t)^2 \cdot R_0(SoC, T) + I(t) \cdot |V_{RC}(t)| + I(t) \cdot T_{\text{core}} \cdot \frac{\partial U_{\text{ocv}}}{\partial T}$$
-Where $R_0(SoC, T)$ follows Arrhenius temperature kinetics:
-$$R_0(SoC, T) = R_{0,\text{ref}} \cdot \exp\left[\frac{E_a}{R}\left(\frac{1}{T_k} - \frac{1}{T_{\text{ref}}}\right)\right] \cdot \Big(1 + 0.35(1 - SoC)^2\Big)$$
+**OCV**: mean of C/3 charge and discharge, affinely recalibrated on relaxed voltages
+(8.653 mV RMS after vs 21.683 mV before).
 
----
+**Equivalent circuit**: fitted on pulse windows with one free voltage offset per window
+(absorbs local OCV error/hysteresis, so R and τ only explain the transient shape).
+R0 = 32.036 mΩ, R1 = 17.335 mΩ, τ = 58.5 s.
+A second RC branch was tested and **rejected**: it gains only 0.15 mV on held-out cells.
 
-## 📂 Repository Layout
+![pulse](docs/figures/pulse_fit.png)
 
-```text
-├── config.yaml                          # Master MPC weights, horizons, and cell limits
-├── requirements.txt                     # Scientific Python dependencies (NumPy, SciPy, Matplotlib)
-├── pyproject.toml                       # Package configuration and build specification
-├── README.md                            # Mathematical & architectural documentation
-├── src/
-│   ├── battery_model/                   # Non-linear physical state-space model
-│   │   ├── cell_model.py                # 4-state electro-thermal ODE solver with RK4 integration
-│   │   └── ocv_soc.py                   # Empirical OCV polynomial & Arrhenius resistance
-│   ├── mpc_core/                        # Closed-Loop Predictive Control Engine
-│   │   ├── mpc_optimizer.py             # Receding-horizon MPC optimizer with warm-start
-│   │   └── closed_loop_simulator.py     # Closed-loop simulation comparing CC-CV vs MPC
-│   ├── optimization/                    # Multi-Objective Pareto Analysis
-│   │   ├── pareto_analyzer.py           # Non-dominated sorting & 2D Hypervolume indicator
-│   │   └── metaheuristic_optimizer.py   # Evolutionary Pareto search across speed vs thermal wear
-│   └── identification/                  # System Identification & Calibration
-│       └── parameter_fitting.py         # Bayesian MAP parameter estimation on HPPC telemetry
-├── models/
-│   └── best_cell_parameters_nmc21700.json # Calibrated parameters (Voltage RMSE = 0.0021V)
-├── notebooks/
-│   └── battery_mpc_benchmark.ipynb      # Interactive trajectory visualizer & comparative benchmark
-└── tests/
-    ├── test_battery_model.py            # Validates RK4 integration & OCV monotonicity
-    ├── test_mpc_optimizer.py            # Tests constrained optimization convergence
-    ├── test_pareto.py                   # Tests non-dominated sorting & hypervolume computation
-    └── test_runner.py                   # Standalone test runner
-```
+**Thermal network, by multiple shooting** (2 h windows, L-BFGS on log-parameters), with and
+without the core sensor — the question being *what can a production pack, which only measures
+the casing, actually identify?*
 
----
+| | with core thermocouple | casing only |
+|---|---|---|
+| correlation C_core ↔ R_cs | -0.21 | **-0.99** |
+| Fisher condition number | 15.3 | **807000.0** |
+| identified R_cs [K/W] | 1.4 | 0.186 |
+| held-out core RMSE, VP012 [°C] | 0.5 | 0.701 |
 
-## 🚀 Quickstart
+Casing-only data cannot separate the core heat capacity from the internal resistance — the
+core-side parameters are a ridge, not a point. Two further modelling decisions, both
+validated on unseen cells rather than on the training fit:
 
-### 1. Installation
+* the casing heat capacity collapses to 0 when free (−0.98 correlated with C_core): it is
+  **pinned to a physical prior** (4.0 J/K, ≈ 7 g steel can);
+* adding the **entropic heat** term lowers the held-out max core error from
+  2.691 °C to 1.433 °C (VP012).
+
+![thermal](docs/figures/thermal_validation.png)
+
+Cell-to-cell spread of the identified parameters (refit on each cell): C_core ±0.092,
+R_cs ±0.16, R_sa ±0.079 (relative std). On
+VP011 the open-loop model under-predicts during 1C discharge (weaker convective
+cooling than the training cell): the motivation for closing the loop with an estimator.
+
+## 4. Core-temperature estimation (EKF)
+
+Inputs: current, terminal voltage, casing temperature. The core thermocouple is **never fed to
+the filter**; it is only used to score it (49.2 h on the two unseen cells).
+
+| estimator | RMSE [°C] | p95 abs [°C] | max abs [°C] |
+|---|---|---|---|
+| open-loop model, causal SOC (same information as the EKF) | 0.786 | 1.712 | 4.034 |
+| open-loop model, *oracle* SOC (re-anchored with future end-of-charge) | 0.741 | 1.562 | 3.442 |
+| **EKF** | **0.231** | **0.575** | **1.321** |
+| EKF + ambient-bias state | 0.342 | 0.671 | 1.54 |
+| EKF, SOC initialised 10 pts wrong | 0.231 | 0.575 | 1.321 |
+
+The two open-loop rows separate the error sources: with an oracle SOC the thermal model alone
+is decent; with the information actually available online, SOC errors corrupt the heat
+estimate and accumulate. The EKF closes both loops (voltage corrects SOC, casing corrects
+the core). The augmented ambient-bias state was tested and **not retained**: it explains the casing error
+through the ambient path and pulls the core estimate the wrong way. SOC RMSE:
+1.87 % (1.64 % one hour after a 10-point initialisation error).
+
+*Bug found by this evaluation:* one record starts from an empty cell, and the SOC estimate
+stayed stuck near 0 % for hours (SOC RMSE 19 % over the suite). Cause: enforcing a monotone
+OCV had left the first table segment flat, where voltage carries no information about SOC.
+Non-increasing end segments are now extrapolated from their neighbour
+(`tests/test_model.py::test_ocv_end_segments_keep_a_slope`).
+
+![ekf](docs/figures/ekf_core_estimation.png)
+
+## 5. Constrained MPC
+
+* Decision variables: charge current and cooling command over 40 × 60 s.
+* **L-BFGS-B**: actuator limits as native box constraints; core-temperature and voltage limits
+  as quadratic barriers (weights ≫ economic terms); thermal-ageing band from 40 °C; cooling
+  power ∝ u³ (pump affinity law) so moderate continuous cooling beats bang-bang; warm start
+  by shifting the previous solution.
+* **Model reduction**: the casing time constant (a few seconds) is two orders of magnitude
+  below the control period, so the casing is treated as algebraic (singular perturbation) —
+  one exact scalar ODE for the core. Its gradient is a **hand-written adjoint** (checked against
+  finite differences in `tests/test_control.py`), ~100× cheaper than generic autodiff here.
+* **Safety filter**: barriers are soft, so a deterministic one-step look-ahead with a margin
+  covering the measured estimation error checks *every* command — of every strategy — and
+  bisects the current down if needed. Optimiser for performance, simple rule for safety.
+
+**Closed-loop benchmark** — controller model identified on VP010, plant = models
+identified on VP011 / VP012, EKF in the loop, sensor noise and quantisation,
+cold plate 0.25 W/K with coolant at 30.0 °C (assumption):
+
+| Plant | T amb | Strategy | 10→80 % [min] | max T core [°C] | time > 45 °C [s] | ageing proxy [h@25 °C] | cooling [Wh] | safety interventions | EKF core RMSE [°C] | MPC solve p50 / p95 [ms] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| VP011 | 25 °C | CC-CV 0.7C (datasheet) | 57.3 | 28.79 | 0 | 1.099 | 0.0 | 0 | 0.103 | - |
+| VP011 | 25 °C | Rule-based BMS 1.5C | 27.7 | 38.58 | 0 | 0.722 | 0.1 | 5 | 0.393 | - |
+| VP011 | 25 °C | MPC | 27.7 | 38.72 | 0 | 0.728 | 0.0 | 4 | 0.338 | 99.6 / 218.8 |
+| VP011 | 32 °C | CC-CV 0.7C (datasheet) | 57.3 | 35.33 | 0 | 1.46 | 0.0 | 0 | 0.094 | - |
+| VP011 | 32 °C | Rule-based BMS 1.5C | 27.5 | 39.26 | 0 | 0.804 | 0.817 | 4 | 0.598 | - |
+| VP011 | 32 °C | MPC | 27.5 | 40.98 | 0 | 0.854 | 0.067 | 3 | 0.479 | 139.2 / 182.9 |
+| VP011 | 38 °C | CC-CV 0.7C (datasheet) | 57.3 | 41.01 | 0 | 1.85 | 0.0 | 0 | 0.084 | - |
+| VP011 | 38 °C | Rule-based BMS 1.5C | 27.3 | 41.58 | 0 | 0.893 | 0.911 | 4 | 0.728 | - |
+| VP011 | 38 °C | MPC | 27.5 | 41.64 | 0 | 0.913 | 0.658 | 3 | 0.702 | 39.8 / 75.6 |
+| VP012 | 25 °C | CC-CV 0.7C (datasheet) | 57.7 | 29.16 | 0 | 1.122 | 0.0 | 0 | 0.414 | - |
+| VP012 | 25 °C | Rule-based BMS 1.5C | 28.0 | 39.28 | 0 | 0.761 | 0.0 | 5 | 1.307 | - |
+| VP012 | 25 °C | MPC | 28.0 | 39.28 | 0 | 0.761 | 0.0 | 4 | 1.307 | 82.9 / 206.9 |
+| VP012 | 32 °C | CC-CV 0.7C (datasheet) | 57.7 | 35.75 | 0 | 1.492 | 0.0 | 0 | 0.374 | - |
+| VP012 | 32 °C | Rule-based BMS 1.5C | 27.8 | 40.4 | 0 | 0.846 | 0.828 | 4 | 1.387 | - |
+| VP012 | 32 °C | MPC | 28.0 | 41.94 | 0 | 0.903 | 0.07 | 3 | 1.298 | 129.8 / 227.2 |
+| VP012 | 38 °C | CC-CV 0.7C (datasheet) | 57.7 | 41.48 | 0 | 1.892 | 0.0 | 0 | 0.349 | - |
+| VP012 | 38 °C | Rule-based BMS 1.5C | 27.7 | 42.96 | 0 | 0.945 | 0.922 | 4 | 1.378 | - |
+| VP012 | 38 °C | MPC | 28.0 | 42.99 | 0 | 0.967 | 0.705 | 3 | 1.347 | 42.0 / 68.6 |
+
+What the numbers say — including where the MPC does *not* win:
+
+* **Charge time is set by the hardware, not by the controller.** With the same 1.5C current
+  limit and core limit, the MPC and the rule-based BMS both reach 80 % in ~28 min; both are
+  twice as fast as the datasheet 0.7C CC-CV, without exceeding 45 °C.
+* **The MPC buys the same charge time with much less cooling energy**
+  (0.705 vs 0.922 Wh at 38 °C, 0.07 vs 0.828 Wh at 32 °C): it anticipates and
+  runs the pump at partial load (P ∝ u³), where the thermostat runs it flat-out.
+* **The price is a slightly warmer cell**: ageing proxy 0.967 vs 0.945 at
+  38 °C. That trade-off is a weight, not a fixed property (see the sweep below).
+* **Design lesson**: a first version penalised (SOC − target)². That incentive vanishes near
+  the target, the thermal terms win, and the MPC charged 6 min *slower* than the BMS — one
+  weight setting even stalled. Switching to a (smoothed) linear SOC-shortfall cost fixed it.
+
+![closed loop](docs/figures/closed_loop_38c.png)
+
+Weight sweep of the economic terms (38 °C) — the MPC exposes the time / ageing / energy
+trade-off explicitly instead of hard-coding it in thresholds:
+
+![pareto](docs/figures/pareto_38c.png)
+
+## Limits and assumptions (read before quoting numbers)
+
+* **Temperature dependence of R0** is not excited by a 25 °C chamber: Ea/R = 3000.0 K is a
+  literature-range assumption.
+* **Charge-direction resistance** is only measured up to C/3 (discharge pulses go to 2C);
+  charging at 1.5C relies on a symmetric R0. 1.5C also exceeds the M50 datasheet charge rate:
+  this is a thermal-control study, not a charging recommendation for this cell.
+* **Cooling hardware** (cold plate, coolant loop, pump power) is not in the dataset: assumed,
+  identical for plant and controller.
+* The **ageing proxy** is an Arrhenius-weighted time (Ea/R = 4000 K), useful for ranking
+  strategies, not a lifetime prediction. Lithium plating is not modelled.
+* **Estimation error in closed loop is larger than on real data**: against the VP012 plant
+  model the EKF core error reaches ~1.347 °C RMS, vs 0.231 °C on the real VP012
+  measurements — per-cell refits move along the C_core/R_cs ridge, which exaggerates the
+  mismatch. Either way the safety filter's 0.5 °C margin is a choice, not a guarantee; a
+  deployment would size it from the estimator covariance.
+* **Solve time** is ~42.0 ms median when the thermal limit is active, but 100–150 ms
+  median when nothing binds (flat cost, more L-BFGS iterations) — fine for a 60 s period, and
+  the adjoint is plain loops that would port directly to C for an embedded target.
+* Results are simulations on identified models of real cells, not hardware-in-the-loop.
+
+## Reproduce
 
 ```bash
-git clone https://github.com/quentin-jean-pro/mpc-battery-thermal-management.git
-cd mpc-battery-thermal-management
-
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-pip install -r requirements.txt
+uv sync --extra data --group dev
+uv run --extra data python scripts/prepare_m50.py   # ~2.3 GB download, 7-Zip required
+uv run python scripts/identify.py                    # -> results/identification.json, figures
+uv run python scripts/estimate.py                    # -> results/estimation.json
+uv run python scripts/benchmark.py                   # -> results/benchmark.json
+uv run python scripts/render_readme.py               # -> README.md
+uv run pytest                                        # unit tests run without the dataset
 ```
 
-### 2. Run System Identification Pipeline
-
-Calibrates the 2-RC electro-thermal model parameters against synthetic/empirical HPPC test data:
-
-```bash
-python src/identification/parameter_fitting.py
+```
+src/battmpc/
+  data/m50.py                 loading, segmentation, sensor-fault masking
+  model/cell.py, ocv.py       electro-thermal model (torch, exact ZOH)
+  identification/             OCV + ECM, thermal multiple shooting + identifiability, heat
+  estimation/ekf.py           EKF (Joseph form), optional ambient-bias augmentation
+  control/                    reduced model + adjoint, MPC, safety filter, baselines
+  sim/closed_loop.py          plant/model mismatch, sensors, metrics
 ```
 
-### 3. Run the Automated Test Suite
-
-```bash
-pytest tests/ -v
-# Or run the standalone zero-dependency test runner:
-python tests/test_runner.py
-```
-
-### 4. Explore the Interactive Jupyter Benchmark
-
-Launch Jupyter to explore closed-loop fast-charging trajectories and Pareto trade-off curves:
-
-```bash
-jupyter notebook notebooks/battery_mpc_benchmark.ipynb
-```
-
----
-
-## 📊 Key Experimental Benchmarks
-
-### 1. Closed-Loop Fast-Charging Trajectories (CC-CV vs MPC)
-
-The comparative benchmark below demonstrates how the predictive MPC controller modulates charging current and anticipatory cooling to prevent core temperatures from exceeding the critical $45.0^\circ\text{C}$ degradation boundary:
-
-<p align="center">
-  <img src="docs/figures/battery_mpc_benchmark.png" alt="EV Battery Fast Charging Benchmark: MPC vs CC-CV" width="95%" />
-</p>
-
-### 2. Multi-Objective Pareto Frontier (Charging Speed vs Thermal Aging)
-
-The non-dominated Pareto frontier computed via evolutionary metaheuristics reveals the optimal trade-offs between rapid charging and battery pack longevity:
-
-<p align="center">
-  <img src="docs/figures/pareto_front_speed_vs_temp.png" alt="Pareto Frontier: Fast-Charging Speed vs Peak Temperature" width="70%" />
-</p>
-
-### 3. Quantitative Performance Summary
-
-| Metric | Standard CC-CV Baseline | Predictive MPC (This Project) | Improvement |
-| :--- | :---: | :---: | :---: |
-| **Charge Time (15% to 80% SoC)** | 16.0 min | **16.5 min** | Controlled throughput |
-| **Peak Core Temperature ($T_{\max}$)** | 45.8°C *(Thermal Violation)* | **39.5°C** *(100% Safe)* | **-6.3°C reduction** |
-| **Thermal Stress Integral ($\int \Delta T dt$)** | 385.0 °C·s | **78.2 °C·s** | **-79.7% aging stress** |
-| **Boundary Violation ($T > 45^\circ\text{C}$)** | **FAILED** (Overheated) | **PASSED (0 violations)** | **Hardware Safe** |
-| **Identification Precision (RMSE)** | — | **0.0021 V** | Precision fit |
-
----
-
-## 📜 License
-
-Distributed under the **MIT License**. See `LICENSE` for details.
+Dataset: B. Gulsoy, T. A. Vincent, Q. Ngo, M. Faraji Niri, J. Marco, University of Warwick,
+doi:10.17632/bf6fksxpp2.2, licensed CC BY 4.0. Code: MIT.

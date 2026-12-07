@@ -1,0 +1,430 @@
+{
+  "setup": {
+    "controller_model": "VP010",
+    "plants": [
+      "VP011",
+      "VP012"
+    ],
+    "hardware_assumption": {
+      "g_cool": 0.25,
+      "t_coolant_c": 30.0
+    },
+    "i_max_a": 7.5,
+    "t_max_core_c": 45.0,
+    "soc": "10 % -> 80 %",
+    "sensors": "V (10 mV) and casing T (0.1 \u00b0C), EKF in the loop"
+  },
+  "runs": [
+    {
+      "controller": "CC-CV 0.7C (datasheet)",
+      "reached_target": true,
+      "time_to_target_min": 57.3,
+      "t_core_max_c": 28.79,
+      "t_surf_max_c": 27.8,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1621,
+      "ageing_proxy_h25": 1.099,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 0,
+      "safety_reasons": {},
+      "core_estimation_rmse_c": 0.103,
+      "plant": "VP011",
+      "t_amb_c": 25.0
+    },
+    {
+      "controller": "Rule-based BMS 1.5C",
+      "reached_target": true,
+      "time_to_target_min": 27.7,
+      "t_core_max_c": 38.58,
+      "t_surf_max_c": 35.03,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1983,
+      "ageing_proxy_h25": 0.722,
+      "cooling_energy_wh": 0.1,
+      "safety_interventions": 5,
+      "safety_reasons": {
+        "voltage": 5
+      },
+      "core_estimation_rmse_c": 0.393,
+      "plant": "VP011",
+      "t_amb_c": 25.0
+    },
+    {
+      "controller": "MPC",
+      "reached_target": true,
+      "time_to_target_min": 27.7,
+      "t_core_max_c": 38.72,
+      "t_surf_max_c": 35.13,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1994,
+      "ageing_proxy_h25": 0.728,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 4,
+      "safety_reasons": {
+        "voltage": 4
+      },
+      "core_estimation_rmse_c": 0.338,
+      "solve_ms_p50": 99.6,
+      "solve_ms_p95": 218.8,
+      "solve_ms_max": 426.0,
+      "iterations_p50": 43,
+      "plant": "VP011",
+      "t_amb_c": 25.0
+    },
+    {
+      "controller": "CC-CV 0.7C (datasheet)",
+      "reached_target": true,
+      "time_to_target_min": 57.3,
+      "t_core_max_c": 35.33,
+      "t_surf_max_c": 34.46,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1429,
+      "ageing_proxy_h25": 1.46,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 0,
+      "safety_reasons": {},
+      "core_estimation_rmse_c": 0.094,
+      "plant": "VP011",
+      "t_amb_c": 32.0
+    },
+    {
+      "controller": "Rule-based BMS 1.5C",
+      "reached_target": true,
+      "time_to_target_min": 27.5,
+      "t_core_max_c": 39.26,
+      "t_surf_max_c": 35.52,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.2046,
+      "ageing_proxy_h25": 0.804,
+      "cooling_energy_wh": 0.817,
+      "safety_interventions": 4,
+      "safety_reasons": {
+        "voltage": 4
+      },
+      "core_estimation_rmse_c": 0.598,
+      "plant": "VP011",
+      "t_amb_c": 32.0
+    },
+    {
+      "controller": "MPC",
+      "reached_target": true,
+      "time_to_target_min": 27.5,
+      "t_core_max_c": 40.98,
+      "t_surf_max_c": 38.05,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.2025,
+      "ageing_proxy_h25": 0.854,
+      "cooling_energy_wh": 0.067,
+      "safety_interventions": 3,
+      "safety_reasons": {
+        "voltage": 3
+      },
+      "core_estimation_rmse_c": 0.479,
+      "solve_ms_p50": 139.2,
+      "solve_ms_p95": 182.9,
+      "solve_ms_max": 231.2,
+      "iterations_p50": 68,
+      "plant": "VP011",
+      "t_amb_c": 32.0
+    },
+    {
+      "controller": "CC-CV 0.7C (datasheet)",
+      "reached_target": true,
+      "time_to_target_min": 57.3,
+      "t_core_max_c": 41.01,
+      "t_surf_max_c": 40.22,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1297,
+      "ageing_proxy_h25": 1.85,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 0,
+      "safety_reasons": {},
+      "core_estimation_rmse_c": 0.084,
+      "plant": "VP011",
+      "t_amb_c": 38.0
+    },
+    {
+      "controller": "Rule-based BMS 1.5C",
+      "reached_target": true,
+      "time_to_target_min": 27.3,
+      "t_core_max_c": 41.58,
+      "t_surf_max_c": 39.5,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.2032,
+      "ageing_proxy_h25": 0.893,
+      "cooling_energy_wh": 0.911,
+      "safety_interventions": 4,
+      "safety_reasons": {
+        "voltage": 4
+      },
+      "core_estimation_rmse_c": 0.728,
+      "plant": "VP011",
+      "t_amb_c": 38.0
+    },
+    {
+      "controller": "MPC",
+      "reached_target": true,
+      "time_to_target_min": 27.5,
+      "t_core_max_c": 41.64,
+      "t_surf_max_c": 39.5,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.2022,
+      "ageing_proxy_h25": 0.913,
+      "cooling_energy_wh": 0.658,
+      "safety_interventions": 3,
+      "safety_reasons": {
+        "voltage": 3
+      },
+      "core_estimation_rmse_c": 0.702,
+      "solve_ms_p50": 39.8,
+      "solve_ms_p95": 75.6,
+      "solve_ms_max": 95.9,
+      "iterations_p50": 27,
+      "plant": "VP011",
+      "t_amb_c": 38.0
+    },
+    {
+      "controller": "CC-CV 0.7C (datasheet)",
+      "reached_target": true,
+      "time_to_target_min": 57.7,
+      "t_core_max_c": 29.16,
+      "t_surf_max_c": 27.8,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1604,
+      "ageing_proxy_h25": 1.122,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 0,
+      "safety_reasons": {},
+      "core_estimation_rmse_c": 0.414,
+      "plant": "VP012",
+      "t_amb_c": 25.0
+    },
+    {
+      "controller": "Rule-based BMS 1.5C",
+      "reached_target": true,
+      "time_to_target_min": 28.0,
+      "t_core_max_c": 39.28,
+      "t_surf_max_c": 34.62,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1977,
+      "ageing_proxy_h25": 0.761,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 5,
+      "safety_reasons": {
+        "voltage": 5
+      },
+      "core_estimation_rmse_c": 1.307,
+      "plant": "VP012",
+      "t_amb_c": 25.0
+    },
+    {
+      "controller": "MPC",
+      "reached_target": true,
+      "time_to_target_min": 28.0,
+      "t_core_max_c": 39.28,
+      "t_surf_max_c": 34.62,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1977,
+      "ageing_proxy_h25": 0.761,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 4,
+      "safety_reasons": {
+        "voltage": 4
+      },
+      "core_estimation_rmse_c": 1.307,
+      "solve_ms_p50": 82.9,
+      "solve_ms_p95": 206.9,
+      "solve_ms_max": 276.6,
+      "iterations_p50": 28,
+      "plant": "VP012",
+      "t_amb_c": 25.0
+    },
+    {
+      "controller": "CC-CV 0.7C (datasheet)",
+      "reached_target": true,
+      "time_to_target_min": 57.7,
+      "t_core_max_c": 35.75,
+      "t_surf_max_c": 34.53,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1417,
+      "ageing_proxy_h25": 1.492,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 0,
+      "safety_reasons": {},
+      "core_estimation_rmse_c": 0.374,
+      "plant": "VP012",
+      "t_amb_c": 32.0
+    },
+    {
+      "controller": "Rule-based BMS 1.5C",
+      "reached_target": true,
+      "time_to_target_min": 27.8,
+      "t_core_max_c": 40.4,
+      "t_surf_max_c": 35.67,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1979,
+      "ageing_proxy_h25": 0.846,
+      "cooling_energy_wh": 0.828,
+      "safety_interventions": 4,
+      "safety_reasons": {
+        "voltage": 4
+      },
+      "core_estimation_rmse_c": 1.387,
+      "plant": "VP012",
+      "t_amb_c": 32.0
+    },
+    {
+      "controller": "MPC",
+      "reached_target": true,
+      "time_to_target_min": 28.0,
+      "t_core_max_c": 41.94,
+      "t_surf_max_c": 38.09,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1976,
+      "ageing_proxy_h25": 0.903,
+      "cooling_energy_wh": 0.07,
+      "safety_interventions": 3,
+      "safety_reasons": {
+        "voltage": 3
+      },
+      "core_estimation_rmse_c": 1.298,
+      "solve_ms_p50": 129.8,
+      "solve_ms_p95": 227.2,
+      "solve_ms_max": 247.8,
+      "iterations_p50": 66,
+      "plant": "VP012",
+      "t_amb_c": 32.0
+    },
+    {
+      "controller": "CC-CV 0.7C (datasheet)",
+      "reached_target": true,
+      "time_to_target_min": 57.7,
+      "t_core_max_c": 41.48,
+      "t_surf_max_c": 40.35,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1288,
+      "ageing_proxy_h25": 1.892,
+      "cooling_energy_wh": 0.0,
+      "safety_interventions": 0,
+      "safety_reasons": {},
+      "core_estimation_rmse_c": 0.349,
+      "plant": "VP012",
+      "t_amb_c": 38.0
+    },
+    {
+      "controller": "Rule-based BMS 1.5C",
+      "reached_target": true,
+      "time_to_target_min": 27.7,
+      "t_core_max_c": 42.96,
+      "t_surf_max_c": 39.5,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1983,
+      "ageing_proxy_h25": 0.945,
+      "cooling_energy_wh": 0.922,
+      "safety_interventions": 4,
+      "safety_reasons": {
+        "voltage": 4
+      },
+      "core_estimation_rmse_c": 1.378,
+      "plant": "VP012",
+      "t_amb_c": 38.0
+    },
+    {
+      "controller": "MPC",
+      "reached_target": true,
+      "time_to_target_min": 28.0,
+      "t_core_max_c": 42.99,
+      "t_surf_max_c": 39.5,
+      "time_above_t_max_s": 0.0,
+      "v_max_v": 4.1967,
+      "ageing_proxy_h25": 0.967,
+      "cooling_energy_wh": 0.705,
+      "safety_interventions": 3,
+      "safety_reasons": {
+        "voltage": 3
+      },
+      "core_estimation_rmse_c": 1.347,
+      "solve_ms_p50": 42.0,
+      "solve_ms_p95": 68.6,
+      "solve_ms_max": 94.7,
+      "iterations_p50": 26,
+      "plant": "VP012",
+      "t_amb_c": 38.0
+    }
+  ],
+  "pareto_38c": [
+    {
+      "w_soft": 0.5,
+      "w_energy": 20.0,
+      "time_to_target_min": 28.0,
+      "ageing_proxy_h25": 0.966,
+      "cooling_energy_wh": 0.729,
+      "t_core_max_c": 42.98
+    },
+    {
+      "w_soft": 0.5,
+      "w_energy": 100.0,
+      "time_to_target_min": 28.0,
+      "ageing_proxy_h25": 0.989,
+      "cooling_energy_wh": 0.41,
+      "t_core_max_c": 43.57
+    },
+    {
+      "w_soft": 0.5,
+      "w_energy": 500.0,
+      "time_to_target_min": 28.3,
+      "ageing_proxy_h25": 1.042,
+      "cooling_energy_wh": 0.134,
+      "t_core_max_c": 44.95
+    },
+    {
+      "w_soft": 2.0,
+      "w_energy": 20.0,
+      "time_to_target_min": 28.0,
+      "ageing_proxy_h25": 0.961,
+      "cooling_energy_wh": 0.806,
+      "t_core_max_c": 42.97
+    },
+    {
+      "w_soft": 2.0,
+      "w_energy": 100.0,
+      "time_to_target_min": 28.0,
+      "ageing_proxy_h25": 0.967,
+      "cooling_energy_wh": 0.705,
+      "t_core_max_c": 42.99
+    },
+    {
+      "w_soft": 2.0,
+      "w_energy": 500.0,
+      "time_to_target_min": 29.7,
+      "ageing_proxy_h25": 1.042,
+      "cooling_energy_wh": 0.315,
+      "t_core_max_c": 43.67
+    },
+    {
+      "w_soft": 8.0,
+      "w_energy": 20.0,
+      "time_to_target_min": 29.0,
+      "ageing_proxy_h25": 0.975,
+      "cooling_energy_wh": 0.902,
+      "t_core_max_c": 42.24
+    },
+    {
+      "w_soft": 8.0,
+      "w_energy": 100.0,
+      "time_to_target_min": 29.0,
+      "ageing_proxy_h25": 0.982,
+      "cooling_energy_wh": 0.776,
+      "t_core_max_c": 42.28
+    },
+    {
+      "w_soft": 8.0,
+      "w_energy": 500.0,
+      "time_to_target_min": 31.0,
+      "ageing_proxy_h25": 1.05,
+      "cooling_energy_wh": 0.478,
+      "t_core_max_c": 42.36
+    }
+  ],
+  "runtime_s": 185.4
+}
